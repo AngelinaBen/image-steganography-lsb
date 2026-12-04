@@ -17,12 +17,18 @@ import sqlite3
 import hashlib
 
 # ===================== LSB Text Steganography =====================
+END_MARKER='1111111111111110'
 def encode_message_in_image(image_path, message):
     image = Image.open(image_path).convert('RGB')
-    binary_message = ''.join([format(ord(i), '08b') for i in message]) + '1111111111111110'
-    data_index = 0
+    message_bytes=message.encode('utf-8')
+    binary_message = ''.join(format(byte, '08b') for byte in message_bytes) 
+    binary_message+=END_MARKER
+    
     pixels = list(image.getdata())
 
+    if len(binary_message)>len(pixels)*3:
+        raise ValueError("Message is too large for this image.")
+    data_index=0
     new_pixels = []
     for pixel in pixels:
         new_pixel = list(pixel)
@@ -32,8 +38,11 @@ def encode_message_in_image(image_path, message):
                 data_index += 1
         new_pixels.append(tuple(new_pixel))
 
-    output_path = os.path.join(os.path.expanduser("~/Downloads"), 'encoded_image.png')
     image.putdata(new_pixels)
+    output_path=os.path.join(
+        os.path.expanduser("~/Downloads"),
+        'encoded_image.png'
+    )
     image.save(output_path)
     return output_path
 
@@ -46,13 +55,23 @@ def decode_message_from_image(image_path):
         for color in pixel[:3]:
             binary_data += str(color & 1)
 
-    all_bytes = [binary_data[i:i+8] for i in range(0, len(binary_data), 8)]
-    message = ''
-    for byte in all_bytes:
-        if byte == '11111110':
-            break
-        message += chr(int(byte, 2))
-    return message
+    #complete 16 bit delimiter
+    marker_index=binary_data.find(END_MARKER)
+
+    if marker_index==-1:
+        raise ValueError("No hidden message found.")
+    #extract from delimter
+    message_bite=binary_data[:marker_index]
+    if len(message_bite)%8!=0:
+        raise ValueError("Corrupted message.")
+
+    #binary to bytes
+    message_bytes=bytes(
+        int(message_bite[i:i+8],2)
+        for i in range(0,len(message_bite),8)
+    )
+
+    return message_bytes.decode('utf-8')
 
 # ===================== File Hiding Functions =====================
 def hide_file_in_image(image_path, file_path):
