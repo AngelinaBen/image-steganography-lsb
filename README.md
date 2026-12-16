@@ -7,7 +7,7 @@ The tool features a GUI built with **Tkinter** and supports **user login**, **em
 ---
 
 ## Project Status
-✅Completed
+✅Features in progress
 
 ---
 
